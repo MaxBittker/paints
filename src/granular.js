@@ -46,7 +46,7 @@ const soundOptions = {
   // opera: 'assets/audio/opera.wav',
   boing: 'assets/audio/boingS.wav',
   shaker: 'assets/audio/shaker.wav',
-  // harp: 'assets/audio/harp.wav',
+  harp: 'assets/audio/harp.wav',
   // keyboard: 'assets/audio/keyboard.wav',
   keyclicks: 'assets/audio/keyclicks.wav',
   maraca: 'assets/audio/maraca.wav',
@@ -188,8 +188,9 @@ let buffers = {}
 // Object.values(soundOptions).forEach(async (url) => {
 Object.values(soundOptions).forEach(async (url) => {
   console.log(url)
-  let bufferPromise = await getData(url);
-  buffers[url] = bufferPromise;
+  // stash the promise, not the resolved buffer, so picking a tool mid-download waits
+  buffers[url] = getData(url);
+  await buffers[url];
   if (url === 'assets/audio/pencil.wav') {
     selectFile(url)
   }
@@ -197,6 +198,7 @@ Object.values(soundOptions).forEach(async (url) => {
 
 async function selectFile(url) {
   let b = await buffers[url]
+  if (!b) return
   buffer = b;
   isLoaded = true;
   console.log(url)
@@ -231,7 +233,9 @@ async function playSingleGrain({ url, grainSize, startPos, gain }) {
 
   let source = context.createBufferSource();
 
-  source.buffer = await buffers[url];
+  let grainBuffer = await buffers[url];
+  if (!grainBuffer) return
+  source.buffer = grainBuffer;
 
   //create the gain for enveloping
   let gainNode = context.createGain();
@@ -395,7 +399,7 @@ envelope.gain.setValueAtTime(0.0, context.currentTime);
 
 function triggerAttack() {
   rollingV = 0;
-  if (!started) {
+  if (!started && isLoaded) {
     playGrain(0.5);
     started = true;
   }
